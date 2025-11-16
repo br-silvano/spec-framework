@@ -1,0 +1,68 @@
+project:
+  name: "Nome do Projeto"
+  version: "1.0.0"
+  description: "Descrição concisa do propósito do projeto"
+  
+context:
+  domain: "E-commerce, Fintech, SaaS, etc"
+  bounded_contexts:
+    - name: "Users"
+      description: "Gerenciamento de usuários e autenticação"
+    - name: "Orders"
+      description: "Processamento de pedidos"
+  
+tech_stack:
+  frontend: "Next.js + React"
+  backend: "Python + FastAPI"
+  database: "PostgreSQL + pgvector"
+  ai: "LangChain + OpenAI"
+
+architecture:
+  style: "Clean Architecture"
+  principles:
+    - "SOLID"
+    - "DRY com pragmatismo"
+    - "Design Patterns quando agregam valor"
+  
+  layers:
+    - name: "Domain"
+      responsibility: "Entidades, Value Objects, Regras de Negócio"
+    - name: "Application"
+      responsibility: "Use Cases, DTOs, Interfaces"
+    - name: "Infrastructure"
+      responsibility: "Repositories, External Services, Framework"
+    - name: "Presentation"
+      responsibility: "Controllers, Views, API Endpoints"
+
+conventions:
+  naming:
+    classes: "PascalCase"
+    functions: "snake_case (Python) / camelCase (TypeScript)"
+    constants: "UPPER_SNAKE_CASE"
+  
+  file_organization: "Por feature/bounded context, não por tipo técnico"
+  
+  testing:
+    unit_tests: "Para domain e application layers"
+    integration_tests: "Para infrastructure layer"
+    coverage_target: "80%"
+
+ai_context:
+  # Instruções específicas para a IA
+  code_style: |
+    - Sempre prefira clareza sobre concisão extrema
+    - Use type hints em Python
+    - Docstrings para classes e métodos públicos
+    - Comentários apenas para lógica não-óbvia
+  
+  design_guidelines: |
+    - Avalie se um Design Pattern realmente agrega valor antes de aplicar
+    - DDD conceitual, mas sem purismo excessivo
+    - Prefira composição sobre herança
+    - SOLID é mandatório, mas com bom senso
+  
+  refactoring_triggers:
+    - "Métodos com mais de 30 linhas"
+    - "Classes com mais de 5 dependências"
+    - "Duplicação de lógica de negócio"
+    - "Violações óbvias de SOLID"

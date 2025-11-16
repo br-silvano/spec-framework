@@ -1,0 +1,243 @@
+feature:
+  id: USER-AUTHENTICATION-001
+  name: User Authentication
+  bounded_context: Users
+  status: in_development
+  description: Sistema de autenticação completo com registro, login, verificação de email e recuperação de senha
+business_rules:
+- id: BR-001
+  rule: Email deve ser único
+  validation: Validação no domínio + constraint DB
+- id: BR-002
+  rule: Senha deve cumprir política de segurança (mín. 12 caracteres, maiúscula, minúscula, dígito, símbolo)
+  validation: Validação de domínio + medidor de força
+- id: BR-003
+  rule: Bloqueio temporário após 5 tentativas falhas de login por 15 minutos
+  validation: Contador de tentativas + janela temporal
+- id: BR-004
+  rule: Token de sessão expira em 60 minutos; refresh permitido até 7 dias
+  validation: Validação de expiração no middleware
+domain_model:
+  entities:
+  - name: User
+    attributes:
+    - name: id
+      type: UUID
+      required: true
+    - name: email
+      type: string
+      required: true
+      unique: true
+    - name: password_hash
+      type: string
+      required: true
+    - name: email_verified
+      type: boolean
+      required: true
+    - name: failed_attempts
+      type: integer
+      required: true
+    - name: created_at
+      type: datetime
+      required: true
+    behaviors:
+    - authenticate(password: str) -> bool
+    - mark_email_verified() -> None
+    - increment_failed_attempts() -> None
+    - reset_failed_attempts() -> None
+  - name: Session
+    attributes:
+    - name: id
+      type: UUID
+      required: true
+    - name: user_id
+      type: UUID
+      required: true
+    - name: token
+      type: string
+      required: true
+    - name: refresh_token
+      type: string
+      required: true
+    - name: expires_at
+      type: datetime
+      required: true
+    behaviors:
+    - is_expired() -> bool
+  value_objects:
+  - name: Email
+    validation: Regex RFC 5322
+    immutable: true
+  - name: Password
+    validation: Mínimo 12 caracteres, complexidade obrigatória
+    immutable: true
+  - name: AuthToken
+    validation: Formato JWT assinado (HS256)
+    immutable: true
+use_cases:
+- name: RegisterUser
+  actor: Anonymous User
+  input:
+  - param: email
+  - param: password
+  output:
+  - result: bool
+  flow: '1. Validar e normalizar email.
+    2. Validar política de senha.
+    3. Verificar unicidade de email.
+    4. Hash da senha e persistência do usuário.
+    5. Enviar email de verificação.'
+  exceptions:
+  - EmailAlreadyExistsError: Email já cadastrado
+  - WeakPasswordError: Senha não atende política
+- name: LoginUser
+  actor: Anonymous User
+  input:
+  - param: email
+  - param: password
+  output:
+  - result: bool
+  flow: '1. Buscar usuário por email.
+    2. Verificar bloqueio por tentativas.
+    3. Comparar hash de senha.
+    4. Resetar tentativas e emitir tokens.
+    5. Registrar sessão.'
+  exceptions:
+  - InvalidCredentialsError: Credenciais inválidas
+  - AccountLockedError: Conta temporariamente bloqueada
+- name: RefreshToken
+  actor: Authenticated User
+  input:
+  - param: refresh_token
+  output:
+  - result: bool
+  flow: '1. Validar refresh token.
+    2. Emitir novo access token.
+    3. Atualizar sessão.'
+  exceptions:
+  - InvalidTokenError: Token inválido ou expirado
+- name: RequestPasswordReset
+  actor: Anonymous User
+  input:
+  - param: email
+  output:
+  - result: bool
+  flow: '1. Validar email.
+    2. Gerar token de reset.
+    3. Enviar email com instruções.'
+  exceptions:
+  - EmailNotFoundError: Email não encontrado
+- name: ConfirmEmail
+  actor: Anonymous User
+  input:
+  - param: token
+  output:
+  - result: bool
+  flow: '1. Validar token de verificação.
+    2. Marcar usuário como verificado.'
+  exceptions:
+  - InvalidTokenError: Token inválido ou expirado
+api_endpoints:
+- method: POST
+  path: /api/v1/register
+  description: Endpoint de registro de usuário
+  request_body:
+    email: string
+    password: string
+  responses:
+    201:
+      result: created
+    400:
+      error: validation error
+- method: POST
+  path: /api/v1/login
+  description: Autentica usuário e retorna tokens
+  request_body:
+    email: string
+    password: string
+  responses:
+    200:
+      access_token: jwt
+    401:
+      error: invalid credentials
+- method: POST
+  path: /api/v1/token/refresh
+  description: Atualiza access token usando refresh token
+  request_body:
+    refresh_token: jwt
+  responses:
+    200:
+      access_token: jwt
+    401:
+      error: invalid token
+- method: POST
+  path: /api/v1/password/reset/request
+  description: Solicita reset de senha
+  request_body:
+    email: string
+  responses:
+    200:
+      result: sent
+    404:
+      error: email not found
+- method: POST
+  path: /api/v1/email/confirm
+  description: Confirma email do usuário
+  request_body:
+    token: string
+  responses:
+    200:
+      result: verified
+    400:
+      error: invalid token
+database:
+  tables:
+  - name: users
+    columns:
+    - name: id
+      type: uuid
+      primary_key: true
+    - name: email
+      type: varchar(255)
+      unique: true
+    - name: password_hash
+      type: varchar(255)
+    - name: email_verified
+      type: boolean
+    - name: failed_attempts
+      type: integer
+    - name: created_at
+      type: timestamp
+  - name: sessions
+    columns:
+    - name: id
+      type: uuid
+      primary_key: true
+    - name: user_id
+      type: uuid
+    - name: token
+      type: text
+    - name: refresh_token
+      type: text
+    - name: expires_at
+      type: timestamp
+tests:
+  unit_tests:
+  - test_user_entity_creation
+  - test_password_policy_validation
+  - test_successful_login_resets_failed_attempts
+  - test_account_lock_after_failed_attempts
+  - test_refresh_token_flow
+  integration_tests:
+  - test_register_endpoint_creates_user
+  - test_login_endpoint_returns_tokens
+  - test_refresh_endpoint_renews_access_token
+  - test_confirm_email_endpoint_marks_verified
+dependencies:
+  internal:
+  - email-service
+  external:
+  - bcrypt
+  - pyjwt
+ai_instructions: |
+  Implementar autenticação com foco em segurança e clareza. Usar hash de senha robusto (bcrypt), tokens JWT para sessões e refresh com expiração configurável. Aplicar regras de bloqueio após tentativas falhas e exigir verificação de email antes de permitir login quando aplicável. Escrever testes cobrindo casos de sucesso e falha para registro, login, refresh e confirmação de email. Manter nomes explícitos e funções com responsabilidade única.

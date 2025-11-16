@@ -1,0 +1,28 @@
+[project]
+name = "spec-framework"
+version = "0.1.0"
+description = "Framework e CLI para desenvolvimento orientado por especificações com IA: gera documentação, cria contexto para LLMs e mantém código e specs sincronizados."
+readme = "README.md"
+authors = [{ name = "Spec Framework Maintainers" }]
+license = { text = "MIT" }
+requires-python = ">=3.13"
+dependencies = [
+    "click>=8.3.1",
+    "pyyaml>=6.0.3",
+]
+keywords = ["spec", "framework", "cli", "documentation", "llm", "context", "ddd", "yaml"]
+
+[project.urls]
+Homepage = "https://github.com/br-silvano/spec-framework"
+Repository = "https://github.com/br-silvano/spec-framework"
+Documentation = "https://github.com/br-silvano/spec-framework#readme"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project.scripts]
+spec = "tools.spec_cli:cli"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tools"]
